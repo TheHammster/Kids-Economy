@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Kids Economy Demo</title>
+<meta name="claude:search" content="Working demo of Kids Economy, a chore and pocket money app for families in Trinidad and Tobago. Parents set chores with coin values and due dates, children mark them done with optional before and after photos, and parents approve with a PIN. Also called a chore tracker or allowance app. Green and gold phone-style design.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#F4F7F2;--card:#FFFFFF;--ink:#10241B;--mut:#5A6B62;--line:#DDE6DD;--g:#17794D;--bt:#FFFFFF;--dk:#0F3D2E;--gold:#E8B931;--pale:#E3F0E7;--warn:#B3261E;--wbg:#FBE9E7}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1A15;--card:#16251E;--ink:#EAF2EC;--mut:#A3B5AA;--line:#27382F;--g:#3DBE85;--bt:#06241A;--pale:#1B3127;--warn:#FF8A80;--wbg:#3A1F1C}}
+:root[data-theme="dark"]{--bg:#0E1A15;--card:#16251E;--ink:#EAF2EC;--mut:#A3B5AA;--line:#27382F;--g:#3DBE85;--bt:#06241A;--pale:#1B3127;--warn:#FF8A80;--wbg:#3A1F1C}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif}
+.w{max-width:440px;margin:0 auto}
+.bar{padding:10px 14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bar .t{font-size:12px;color:var(--mut);flex:1 1 100%}
+.seg{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px}
+.seg.on{background:var(--dk);color:#fff;border-color:var(--dk)}
+.hd{background:var(--dk);color:#fff;padding:20px 18px}
+.hd h1{margin:0;font-size:24px}
+.sub{color:#BFD8C8;font-size:13px}
+.bal{margin-top:12px;background:#164F3B;border-radius:16px;padding:14px}
+.bal b{font-size:30px}
+.pg{padding:16px 14px 90px;display:grid;gap:12px}
+.cd{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.m{color:var(--mut);font-size:13px}
+.c{display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--gold);margin-right:4px;vertical-align:-2px}
+.b{border:0;border-radius:12px;padding:11px 16px;min-height:44px;font:600 14px Inter,sans-serif;background:var(--g);color:var(--bt);cursor:pointer;text-align:center}
+.b:disabled{opacity:.45;cursor:not-allowed}
+.o{background:transparent;color:var(--g);border:2px solid var(--g)}
+.tag{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--pale);color:var(--ink)}
+.tag.warn,.ban.warn{background:var(--wbg);color:var(--warn)}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:10px;min-height:44px;width:100%}
+label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:440px;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+.nav button{flex:1;background:none;border:0;padding:14px 0;color:var(--mut);font:500 13px Inter,sans-serif;cursor:pointer}
+.nav .on{color:var(--ink);font-weight:700}
+.ph{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ph img{width:100%;border-radius:10px;display:block}
+.ban{background:var(--pale);border-left:5px solid var(--gold);border-radius:12px;padding:12px 14px}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--dk);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:90%}
+ul{margin:6px 0 0;padding-left:18px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='ke_demo_v1';
+let S,ui={who:'parent',tab:'approvals'},imgs={};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const kid=id=>S.kids.find(k=>k.id==id),ch=id=>S.chores.find(c=>c.id==id);
+const money=n=>'TT$'+(n*S.coin).toFixed(2),co=n=>'<i class="c"></i>'+n;
+const over=c=>new Date(c.due)<new Date();
+function fmtDue(iso){const d=new Date(iso),n=new Date(),t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase(),day=Math.round((new Date(d).setHours(0,0,0,0)-new Date(n).setHours(0,0,0,0))/864e5);
+ return 'Due '+t+(day==0?' today':day==1?' tomorrow':day==-1?' yesterday':' on '+d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}))}
+function seed(){const k=uid(),at=h=>new Date(Date.now()+h*36e5).toISOString(),D=864e5;
+ return{coin:0.5,pin:'1234',cash:[],kids:[{id:k,nick:'Rocket',bal:46,notes:[],hist:[{t:'Took out the garbage',c:26,d:Date.now()-2*D},{t:'Homework: Spelling',c:20,d:Date.now()-D}]}],
+ chores:[{id:uid(),kid:k,type:'chore',title:'Sweep the yard',coins:30,due:at(1.5),photo:false,st:'open'},
+ {id:uid(),kid:k,type:'chore',title:'Wash the dishes',coins:20,due:at(3),photo:true,st:'open'},
+ {id:uid(),kid:k,type:'homework',title:'Maths page 24',coins:10,due:at(6),photo:false,st:'open'},
+ {id:uid(),kid:k,type:'chore',title:'Water the plants',coins:15,due:at(-1),photo:false,st:'submitted'}]}}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.kids)S=seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+function sample(l){const c=document.createElement('canvas');c.width=300;c.height=200;const x=c.getContext('2d');x.fillStyle='#C9D8CD';x.fillRect(0,0,300,200);x.fillStyle='#0F3D2E';x.font='600 22px Inter,sans-serif';x.textAlign='center';x.fillText(l,150,106);return c.toDataURL('image/jpeg',.7)}
+function shrink(f,cb){const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,320/i.width),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.7))};i.src=r.result};r.readAsDataURL(f)}
+const hd=(t,s,bal)=>`<div class="hd"><h1>${esc(t)}</h1><div class="sub">${esc(s)}</div>${bal!=null?`<div class="bal"><div class="sub">Your balance</div><b>${co(bal)}</b><div class="sub">= ${money(bal)}</div></div>`:''}</div>`;
+const nav=a=>`<div class="nav">${a.map(([k,l])=>`<button class="${ui.tab==k?'on':''}" data-a="tab" data-v="${k}">${l}</button>`).join('')}</div>`;
+const bar=()=>`<div class="bar"><div class="t">Demo: switch who you are using the app as. Everything stays in this browser. The parent PIN is ${esc(S.pin)}.</div><button class="seg ${ui.who=='parent'?'on':''}" data-a="who" data-v="parent">Parent</button>${S.kids.map(k=>`<button class="seg ${ui.who==k.id?'on':''}" data-a="who" data-v="${k.id}">${esc(k.nick)}</button>`).join('')}<button class="seg" data-a="reset">Reset demo</button></div>`;
+const pinBox=id=>`<label style="margin-top:10px">Your PIN<input id="${id}" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits"></label>`;
+const status={open:'To do',redo:'Redo',submitted:'Waiting',approved:'Done'};
+// ---------- parent
+function approvalCard(c){const k=kid(c.kid);return`<div class="cd"><div class="r"><div><b>${esc(c.title)}</b><div class="m">${esc(k.nick)} says it is done</div></div><b>${co(c.coins)}</b></div>${c.photo?`<div class="ph" style="margin:10px 0 4px">${['b','a'].map(s=>imgs[c.id+s]?`<img src="${imgs[c.id+s]}" alt="${s=='b'?'Before':'After'} photo">`:'<div class="m">Photo not available (the demo was reloaded)</div>').join('')}</div><div class="m">Photos are deleted once you decide.</div>`:''}${pinBox('p'+c.id)}<div class="r" style="margin-top:10px"><button class="b" style="flex:1" data-a="ok" data-v="${c.id}">Approve</button><button class="b o" style="flex:1" data-a="redo" data-v="${c.id}">Ask for redo</button></div></div>`}
+function cashCard(x){const k=kid(x.kid);return`<div class="cd"><b>Cash-out request</b><div class="m">${esc(k.nick)} wants ${x.coins} coins = ${money(x.coins)}. Approve once you have paid them.</div>${pinBox('q'+x.id)}<div class="r" style="margin-top:10px"><button class="b" style="flex:1" data-a="cok" data-v="${x.id}">Approve</button><button class="b o" style="flex:1" data-a="cno" data-v="${x.id}">Decline</button></div></div>`}
+function parentChore(c){const k=kid(c.kid);return`<div class="cd"><div class="r"><div><b>${esc(c.title)}</b><div class="m">${esc(k?k.nick:'')} · ${fmtDue(c.due)}</div></div><b>${co(c.coins)}</b></div><div class="r" style="margin-top:8px"><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag">${status[c.st]}</span>${c.type=='homework'?'<span class="tag">Homework</span>':''}${c.photo?'<span class="tag">Photo proof</span>':''}</div>${c.st=='open'||c.st=='redo'?`<button class="seg" data-a="del" data-v="${c.id}">Remove</button>`:''}</div></div>`}
+function choreForm(){if(!S.kids.length)return'<div class="cd">Add a child in the Family tab first.</div>';
+ const due=new Date(Date.now()+3*36e5-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+ return`<div class="cd" style="display:grid;gap:10px"><b>New chore</b><label>For<select id="fk">${S.kids.map(k=>`<option value="${k.id}">${esc(k.nick)}</option>`).join('')}</select></label><label>Type<select id="ft"><option value="chore">Chore</option><option value="homework">Homework</option></select></label><label>Title<input id="fti" maxlength="40" placeholder="Wash the car"></label><label>Coins<input id="fc" type="number" min="1" value="20"></label><label>Due<input id="fd" type="datetime-local" value="${due}"></label><label style="display:flex;gap:8px;align-items:center"><input id="fp" type="checkbox" style="width:22px;min-height:22px"> Ask for before and after photos</label><button class="b" data-a="addc">Add chore</button></div>`}
+function family(){return S.kids.map(k=>`<div class="cd r"><div><b>${esc(k.nick)}</b><div class="m">${money(k.bal)}</div></div><b>${co(k.bal)}</b></div>`).join('')+
+ `<div class="cd" style="display:grid;gap:10px"><b>Add a child</b><div class="m">Free plan: up to 2 children. Children are shown by nickname only.</div><label>Nickname<input id="fn" maxlength="14" placeholder="Mango"></label><button class="b" data-a="addk" ${S.kids.length>=2?'disabled':''}>Add child</button></div>
+ <div class="cd" style="display:grid;gap:10px"><b>Settings</b><label>Value of one coin (TT$)<input id="fcv" type="number" step="0.05" min="0.05" value="${S.coin}"></label><button class="b o" data-a="cv">Save coin value</button><label>Parent PIN (4 digits)<input id="fpn" maxlength="4" inputmode="numeric" value="${esc(S.pin)}"></label><button class="b o" data-a="pn">Save PIN</button></div>
+ <div class="cd"><b>Free plan in this demo</b><ul class="m"><li>One parent account, up to 2 children</li><li>Chores and homework with coins and due dates</li><li>Optional before and after photos</li><li>Approve or ask for a redo, with a PIN</li><li>Reminders, balance and history</li><li>Cash-out requests the parent approves</li></ul></div>`}
+function parent(){const pend=S.chores.filter(c=>c.st=='submitted'),cos=S.cash.filter(c=>c.st=='pending'),n=pend.length+cos.length;let b;
+ if(ui.tab=='approvals')b=(n?'':'<div class="cd">Nothing waiting. When a child finishes a job or asks to cash out, it shows up here.</div>')+pend.map(approvalCard).join('')+cos.map(cashCard).join('');
+ else if(ui.tab=='chores')b=choreForm()+S.chores.slice().reverse().map(parentChore).join('');else b=family();
+ return hd('Parent',ui.tab=='approvals'?n+' waiting for you':ui.tab=='chores'?'Set and track jobs':'Children and settings')+`<div class="pg">${b}</div>`+nav([['approvals','Approvals'+(n?' ('+n+')':'')],['chores','Chores'],['family','Family']])}
+// ---------- child
+const photoRow=c=>`<div class="ph" style="margin-top:10px">${['b','a'].map(s=>`<div>${imgs[c.id+s]?`<img src="${imgs[c.id+s]}" alt="">`:''}<div class="m" style="margin:4px 0">${s=='b'?'Before':'After'} photo</div><label class="b o" style="display:grid;place-items:center;margin-bottom:6px;font-size:13px;color:var(--g)">Take or add<input type="file" accept="image/*" capture="environment" hidden data-ph="${c.id}${s}"></label><button class="b o" style="width:100%;font-size:13px" data-a="smp" data-v="${c.id}${s}">Use sample photo</button></div>`).join('')}</div>`;
+function childChore(c){const ok=!c.photo||(imgs[c.id+'b']&&imgs[c.id+'a']);return`<div class="cd"><div class="r"><div><b>${esc(c.title)}</b><div class="m">${fmtDue(c.due)}</div></div><b>${co(c.coins)}</b></div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${c.type=='homework'?'<span class="tag">Homework</span>':''}${c.photo?'<span class="tag">Photo proof</span>':''}${over(c)?'<span class="tag warn">Overdue</span>':''}${c.st=='redo'?'<span class="tag warn">Redo requested</span>':''}</div>${c.photo?photoRow(c):''}<button class="b" style="margin-top:12px;width:100%" data-a="done" data-v="${c.id}" ${ok?'':'disabled'}>Mark done</button></div>`}
+function money_(k){const x=S.cash.find(c=>c.kid==k.id&&c.st=='pending');
+ return(x?`<div class="ban"><b>Cash-out waiting</b><br>${x.coins} coins = ${money(x.coins)}. Your parent will pay you and approve it.</div>`:`<div class="cd" style="display:grid;gap:10px"><b>Cash out</b><div class="m">Ask your parent. They pay you and approve it with a PIN.</div><label>Coins to cash out<input id="cn" type="number" min="1" max="${k.bal}" placeholder="Up to ${k.bal}"></label><button class="b" data-a="creq">Ask to cash out</button></div>`)+
+ '<div class="m">Recent history</div>'+(k.hist.length?k.hist.slice(-8).reverse().map(h=>`<div class="cd r"><div>${esc(h.t)}<div class="m">${new Date(h.d).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</div></div><b>${h.c>0?'+':''}${h.c}</b></div>`).join(''):'<div class="cd">Nothing yet.</div>')}
+function child(k){const mine=S.chores.filter(c=>c.kid==k.id),open=mine.filter(c=>c.st=='open'||c.st=='redo'),wait=mine.filter(c=>c.st=='submitted');let b;
+ if(ui.tab=='home'){const nx=open.slice().sort((a,b)=>new Date(a.due)-new Date(b.due))[0];
+  b=(nx?`<div class="ban ${over(nx)?'warn':''}"><b>Reminder</b><br>${esc(nx.title)} · ${co(nx.coins)} · ${fmtDue(nx.due).toLowerCase()}${over(nx)?' (overdue)':''}</div>`:'')+
+  (k.notes.length?`<div class="cd"><div class="r"><b>Updates</b><button class="seg" data-a="clr">Clear</button></div>${k.notes.slice(-3).reverse().map(n=>`<div class="m" style="margin-top:6px">${esc(n)}</div>`).join('')}</div>`:'')+
+  (open.length?'':'<div class="cd">No jobs right now. Ask your parent for more!</div>')+open.map(childChore).join('')+wait.map(c=>`<div class="cd r"><div><b>${esc(c.title)}</b><div class="m">Waiting for your parent</div></div><b>${co(c.coins)}</b></div>`).join('')}
+ else b=money_(k);
+ return hd('Hi, '+k.nick,ui.tab=='home'?'Your jobs':'Your money',k.bal)+`<div class="pg">${b}</div>`+nav([['home','My jobs'],['money','My money']])}
+// ---------- actions
+const pinOk=id=>{const e=$('#'+id);if(!e||e.value!==S.pin){toast('Wrong PIN');return false}return true};
+const A={
+ who(v){ui={who:v,tab:v=='parent'?'approvals':'home'}},tab(v){ui.tab=v},
+ reset(){S=seed();imgs={};ui={who:'parent',tab:'approvals'};toast('Demo reset')},
+ smp(v){imgs[v]=sample(v.slice(-1)=='b'?'Before photo':'After photo')},
+ done(v){const c=ch(v);if(c.photo&&!(imgs[v+'b']&&imgs[v+'a']))return toast('Add both photos first');c.st='submitted';toast('Sent to your parent')},
+ ok(v){const c=ch(v);if(!pinOk('p'+v))return;const k=kid(c.kid);c.st='approved';k.bal+=c.coins;k.hist.push({t:c.title,c:c.coins,d:Date.now()});k.notes.push('Approved: '+c.title+' (+'+c.coins+' coins)');delete imgs[v+'b'];delete imgs[v+'a'];toast('Approved. Photos deleted.')},
+ redo(v){const c=ch(v);c.st='redo';kid(c.kid).notes.push('Redo requested: '+c.title);delete imgs[v+'b'];delete imgs[v+'a'];toast('Sent back for a redo')},
+ cok(v){const x=S.cash.find(c=>c.id==v);if(!pinOk('q'+v))return;const k=kid(x.kid);if(x.coins>k.bal)return toast('Not enough coins');k.bal-=x.coins;k.hist.push({t:'Cashed out',c:-x.coins,d:Date.now()});x.st='approved';k.notes.push('Cash-out approved: '+money(x.coins));toast('Approved. Pay '+k.nick+' '+money(x.coins))},
+ cno(v){const x=S.cash.find(c=>c.id==v);x.st='declined';kid(x.kid).notes.push('Cash-out declined');toast('Declined')},
+ creq(){const k=kid(ui.who),n=Math.floor(+$('#cn').value);if(!(n>=1&&n<=k.bal))return toast('Enter 1 to '+k.bal+' coins');S.cash.push({id:uid(),kid:k.id,coins:n,st:'pending'});toast('Request sent to your parent')},
+ addc(){const t=$('#fti').value.trim(),n=Math.floor(+$('#fc').value),d=new Date($('#fd').value);if(!t)return toast('Add a title');if(!(n>=1))return toast('Coins must be 1 or more');if(isNaN(d))return toast('Pick a due time');
+  S.chores.push({id:uid(),kid:$('#fk').value,type:$('#ft').value,title:t,coins:n,due:d.toISOString(),photo:$('#fp').checked,st:'open'});toast('Chore added')},
+ addk(){const n=$('#fn').value.trim();if(S.kids.length>=2)return toast('Free plan: up to 2 children');if(!n)return toast('Add a nickname');S.kids.push({id:uid(),nick:n,bal:0,hist:[],notes:[]});toast(n+' added')},
+ cv(){const v=+$('#fcv').value;if(!(v>=0.05))return toast('Enter a value of at least 0.05');S.coin=v;toast('Coin value saved')},
+ pn(){const v=$('#fpn').value;if(!/^\d{4}$/.test(v))return toast('PIN must be 4 digits');S.pin=v;toast('PIN saved')},
+ del(v){S.chores=S.chores.filter(c=>c.id!=v)},clr(){kid(ui.who).notes=[]}};
+function render(){if(ui.who!='parent'&&!kid(ui.who))ui={who:'parent',tab:'approvals'};
+ $('#app').innerHTML='<div class="w">'+bar()+(ui.who=='parent'?parent():child(kid(ui.who)))+'</div>'}
+$('#app').addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const y=window.scrollY;A[t.dataset.a](t.dataset.v);save();render();if(!['who','tab','reset'].includes(t.dataset.a))window.scrollTo(0,y)});
+$('#app').addEventListener('change',e=>{const i=e.target.dataset&&e.target.dataset.ph,f=e.target.files&&e.target.files[0];if(!i||!f)return;shrink(f,d=>{imgs[i]=d;render()})});
+load();render();
+</script>
+</body>
+</html>
